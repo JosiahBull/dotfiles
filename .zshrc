@@ -48,13 +48,11 @@ plugins=(
 
 source "$ZSH/oh-my-zsh.sh"
 
-# Source p10k and aliases from dotfiles directory
+# Source p10k from dotfiles directory
 [[ -f "$DOTFILES_DIR/.p10k.zsh" ]] && source "$DOTFILES_DIR/.p10k.zsh"
 ZSH_AUTOSUGGEST_USE_ASYNC="true"
 
 setopt nocorrectall; setopt correct
-
-source "$DOTFILES_DIR/.zsh_aliases"
 
 # Scripts from dotfiles, then local bin
 export PATH="$DOTFILES_DIR/scripts:$DOTFILES_DIR/scripts/partly:$HOME/.local/bin:$PATH"
@@ -65,6 +63,9 @@ export GPG_TTY
 if [ -f "$HOME/.cargo/env" ]; then
   . "$HOME/.cargo/env"
 fi
+
+# After PATH is set, since aliases check which tools are installed.
+source "$DOTFILES_DIR/.zsh_aliases"
 
 export NODE_OPTIONS="--max-old-space-size=8192 --no-deprecation"
 export CLAUDE_CODE_MAX_OUTPUT_TOKENS=64000
