@@ -14,9 +14,6 @@ if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]
 fi
 
 export ZSH="$HOME/.oh-my-zsh"
-export NVM_DIR="$HOME/.nvm"
-# Let nvm select the active Node version when it loads, including in nested shells.
-path=("${(@)path:#${NVM_DIR}/versions/node/*/bin}")
 HISTSIZE=100000
 SAVEHIST=100000
 
@@ -30,7 +27,6 @@ COMPLETION_WAITING_DOTS="true"
 
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#999'
 ZSH_AUTOSUGGEST_STRATEGY=(completion)
-zstyle ':omz:plugins:nvm' lazy yes
 
 plugins=(
     git
@@ -43,7 +39,6 @@ plugins=(
     rsync
     zsh-syntax-highlighting
     rust
-    nvm
 )
 
 source "$ZSH/oh-my-zsh.sh"
@@ -62,6 +57,12 @@ export GPG_TTY
 
 if [ -f "$HOME/.cargo/env" ]; then
   . "$HOME/.cargo/env"
+fi
+
+# fnm puts the default Node on PATH (a few ms, unlike nvm) and switches
+# versions on cd into a project with .nvmrc, .node-version or package.json engines.
+if command -v fnm &> /dev/null; then
+  eval "$(fnm env --use-on-cd --version-file-strategy=recursive --shell zsh)"
 fi
 
 # After PATH is set, since aliases check which tools are installed.
