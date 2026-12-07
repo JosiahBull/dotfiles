@@ -14,6 +14,11 @@ if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]
 fi
 
 export ZSH="$HOME/.oh-my-zsh"
+export NVM_DIR="$HOME/.nvm"
+# Let nvm select the active Node version when it loads, including in nested shells.
+path=("${(@)path:#${NVM_DIR}/versions/node/*/bin}")
+HISTSIZE=100000
+SAVEHIST=100000
 
 ZSH_THEME="powerlevel10k/powerlevel10k"
 
@@ -25,6 +30,7 @@ COMPLETION_WAITING_DOTS="true"
 
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#999'
 ZSH_AUTOSUGGEST_STRATEGY=(completion)
+zstyle ':omz:plugins:nvm' lazy yes
 
 plugins=(
     git
@@ -37,6 +43,7 @@ plugins=(
     rsync
     zsh-syntax-highlighting
     rust
+    nvm
 )
 
 source "$ZSH/oh-my-zsh.sh"
@@ -62,4 +69,6 @@ fi
 export NODE_OPTIONS="--max-old-space-size=8192 --no-deprecation"
 export CLAUDE_CODE_MAX_OUTPUT_TOKENS=64000
 
-eval "$(direnv hook zsh)"
+if command -v direnv &> /dev/null; then
+  eval "$(direnv hook zsh)"
+fi
