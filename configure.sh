@@ -338,7 +338,8 @@ source \"\${DOTFILES_DIR:-\$HOME/.dotfiles}/.zshrc\"
 
 # Machine-specific overrides below"
 
-    create_stub "$HOME_DIR/.zshrc" "$ZSHRC_STUB" ".dotfiles/.zshrc"
+    # The marker must match text in the stub, which writes ${DOTFILES_DIR:-$HOME/.dotfiles}.
+    create_stub "$HOME_DIR/.zshrc" "$ZSHRC_STUB" "# Source shared dotfiles configuration"
 
     # Link Oh My Zsh directory
     if [ -d "$SCRIPT_DIR/ohmyzsh" ]; then
