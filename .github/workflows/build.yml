@@ -93,8 +93,8 @@ jobs:
           docker run --rm "$IMAGE" -c '
             set -e
             echo "=== Node.js ==="
-            export NVM_DIR="$HOME/.nvm"
-            [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+            export PATH="$HOME/.local/bin:$PATH"
+            eval "$(fnm env --shell bash)"
             node --version && echo "✓ Node.js works"
             pnpm --version && echo "✓ pnpm works"
           '

@@ -14,6 +14,8 @@ if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]
 fi
 
 export ZSH="$HOME/.oh-my-zsh"
+HISTSIZE=100000
+SAVEHIST=100000
 
 ZSH_THEME="powerlevel10k/powerlevel10k"
 
@@ -41,13 +43,11 @@ plugins=(
 
 source "$ZSH/oh-my-zsh.sh"
 
-# Source p10k and aliases from dotfiles directory
+# Source p10k from dotfiles directory
 [[ -f "$DOTFILES_DIR/.p10k.zsh" ]] && source "$DOTFILES_DIR/.p10k.zsh"
 ZSH_AUTOSUGGEST_USE_ASYNC="true"
 
 setopt nocorrectall; setopt correct
-
-source "$DOTFILES_DIR/.zsh_aliases"
 
 # Scripts from dotfiles, then local bin
 export PATH="$DOTFILES_DIR/scripts:$DOTFILES_DIR/scripts/partly:$HOME/.local/bin:$PATH"
@@ -59,7 +59,18 @@ if [ -f "$HOME/.cargo/env" ]; then
   . "$HOME/.cargo/env"
 fi
 
+# fnm puts the default Node on PATH (a few ms, unlike nvm) and switches
+# versions on cd into a project with .nvmrc, .node-version or package.json engines.
+if command -v fnm &> /dev/null; then
+  eval "$(fnm env --use-on-cd --version-file-strategy=recursive --shell zsh)"
+fi
+
+# After PATH is set, since aliases check which tools are installed.
+source "$DOTFILES_DIR/.zsh_aliases"
+
 export NODE_OPTIONS="--max-old-space-size=8192 --no-deprecation"
 export CLAUDE_CODE_MAX_OUTPUT_TOKENS=64000
 
-eval "$(direnv hook zsh)"
+if command -v direnv &> /dev/null; then
+  eval "$(direnv hook zsh)"
+fi
