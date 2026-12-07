@@ -290,6 +290,9 @@ setup_node() {
     # 5. Install Claude Code (skip in CI - external dependency)
     if [ -n "$CI" ]; then
         log "Skipping Claude Code installation in CI environment."
+    elif [ -x "$HOME_DIR/.local/bin/claude" ]; then
+        # The native install updates itself; a second copy would shadow or be shadowed by it.
+        log "Claude Code native installation found; skipping."
     elif [ "$OS" = "Mac" ]; then
         log "Installing Claude Code via Homebrew Cask..."
         brew install --cask claude-code
