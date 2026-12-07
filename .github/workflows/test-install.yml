@@ -107,7 +107,8 @@ jobs:
           echo "✓ pre-commit installed"
 
           echo "Checking Rust toolchain..."
-          source "$HOME/.cargo/env"
+          # Runner images may ship Homebrew's rustup, which has no ~/.cargo/env.
+          if [ -f "$HOME/.cargo/env" ]; then source "$HOME/.cargo/env"; fi
           rustc --version
           echo "✓ rustc installed"
           cargo --version
@@ -205,7 +206,8 @@ jobs:
           echo "✓ pre-commit installed"
 
           echo "Checking Rust toolchain..."
-          source "$HOME/.cargo/env"
+          # Runner images may ship Homebrew's rustup, which has no ~/.cargo/env.
+          if [ -f "$HOME/.cargo/env" ]; then source "$HOME/.cargo/env"; fi
           rustc --version
           echo "✓ rustc installed"
           cargo --version
