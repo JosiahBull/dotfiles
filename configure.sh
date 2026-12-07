@@ -213,7 +213,11 @@ install_sys_packages() {
         fi
         # Node 26+ (installed through fnm) needs libatomic, which Rocky's base
         # image does not include.
-        sudo dnf install -y python3-pip pipx zsh tmux git gpg tar nano openssh-clients libatomic unzip
+        sudo dnf install -y python3-pip zsh tmux git gpg tar nano openssh-clients libatomic unzip
+        # EPEL 9 no longer ships pipx, so install it from PyPI.
+        if ! command -v pipx &> /dev/null; then
+            python3 -m pip install --user --no-warn-script-location pipx
+        fi
 
     elif command -v apt-get &> /dev/null; then
         log "Debian/Ubuntu detected..."
