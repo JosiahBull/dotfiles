@@ -171,7 +171,7 @@ install_sys_packages() {
         # Install Python, Pipx, and Utils
         # Reuse installed formulae; brew install otherwise upgrades them and
         # their dependents, which can trigger lengthy source builds on macOS 14.
-        local brew_packages=(python pipx zsh tmux git gnupg pinentry-mac nano fzf)
+        local brew_packages=(python pipx zsh tmux git gnupg pinentry-mac nano fzf fnm)
         # macOS already ships curl with the HTTPS support needed here.
         if ! command -v curl &> /dev/null; then
             brew_packages+=(curl)
@@ -188,14 +188,14 @@ install_sys_packages() {
         sudo pacman -Syu --noconfirm
 
         # Install base packages
-        sudo pacman -S --noconfirm --needed python python-pip python-pipx zsh tmux curl git gnupg tar nano
+        sudo pacman -S --noconfirm --needed python python-pip python-pipx zsh tmux curl git gnupg tar nano unzip
 
     elif command -v apk &> /dev/null; then
         log "Alpine Linux detected..."
         sudo apk update && sudo apk upgrade
 
         # Install base packages (Alpine uses musl, some packages have different names)
-        sudo apk add python3 py3-pip py3-pipx zsh tmux curl git gnupg tar nano bash shadow
+        sudo apk add python3 py3-pip py3-pipx zsh tmux curl git gnupg tar nano bash shadow unzip
 
     elif [ -f /etc/rocky-release ] || command -v dnf &> /dev/null; then
         log "Rocky/Fedora detected..."
@@ -211,14 +211,14 @@ install_sys_packages() {
         if ! command -v curl &> /dev/null; then
             sudo dnf install -y curl
         fi
-        # Node 26+ (installed through nvm) needs libatomic, which Rocky's base
+        # Node 26+ (installed through fnm) needs libatomic, which Rocky's base
         # image does not include.
-        sudo dnf install -y python3-pip pipx zsh tmux git gpg tar nano openssh-clients libatomic
+        sudo dnf install -y python3-pip pipx zsh tmux git gpg tar nano openssh-clients libatomic unzip
 
     elif command -v apt-get &> /dev/null; then
         log "Debian/Ubuntu detected..."
         sudo apt-get update && sudo apt-get upgrade -y
-        sudo apt-get install -y python3 python3-pip python3-venv pipx zsh tmux curl git gpg tar nano
+        sudo apt-get install -y python3 python3-pip python3-venv pipx zsh tmux curl git gpg tar nano unzip
     else
         error "No supported package manager found (supported: brew, pacman, apk, dnf, apt-get)."
     fi
@@ -259,31 +259,29 @@ setup_node() {
         return
     fi
 
-    log "Setting up Node.js (nvm), pnpm, and Claude CLI..."
+    log "Setting up Node.js (fnm), pnpm, and Claude CLI..."
 
-    export NVM_DIR="$HOME_DIR/.nvm"
-
-    # 1. Install nvm if missing
-    if [ ! -d "$NVM_DIR" ]; then
-        log "Installing nvm..."
-        curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
+    # 1. Install fnm if missing (Homebrew already installs it on macOS).
+    # The installer needs unzip, which install_sys_packages provides.
+    if ! command -v fnm &> /dev/null; then
+        log "Installing fnm..."
+        curl -fsSL https://fnm.vercel.app/install | bash -s -- --install-dir "$LOCAL_BIN" --skip-shell
     else
-        log "nvm already installed."
+        log "fnm already installed."
     fi
 
-    # 2. Load nvm into current session
-    # This allows us to use 'nvm', 'node', and 'npm' immediately below
-    if [ -s "$NVM_DIR/nvm.sh" ]; then
-        . "$NVM_DIR/nvm.sh"
-    else
-        warn "Could not load nvm.sh. Node installation may fail."
-    fi
+    # 2. Load fnm into this session so node and npm resolve below
+    eval "$(fnm env --shell bash)"
 
-    # 3. Install/Update Node (LTS Version)
+    # 3. Install the latest LTS and make it the default, also when a newer LTS ships
     log "Installing latest LTS Node.js..."
-    nvm install --lts
-    nvm use --lts
-    nvm alias default 'lts/*'
+    fnm install --lts
+    fnm default lts-latest
+    fnm use lts-latest
+
+    if [ -d "$HOME_DIR/.nvm" ]; then
+        warn "nvm is no longer used. Reinstall any global npm packages you need under fnm, then remove ~/.nvm."
+    fi
 
     # 4. Install Global Tools
     log "Installing global npm packages: pnpm..."
