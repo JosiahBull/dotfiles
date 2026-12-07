@@ -392,7 +392,7 @@ setup_gpg() {
         # Configure gpg-agent to use pinentry-mac
         PINENTRY_PATH="$(command -v pinentry-mac)"
         if [ -n "$PINENTRY_PATH" ]; then
-            echo "pinentry-program $PINENTRY_PATH" > "$HOME_DIR/.gnupg/gpg-agent.conf"
+            echo "pinentry-program $PINENTRY_PATH" >| "$HOME_DIR/.gnupg/gpg-agent.conf"
             log "Configured pinentry-mac at: $PINENTRY_PATH"
         else
             warn "pinentry-mac not found. GPG signing may not work correctly."
@@ -673,24 +673,24 @@ setup_rust() {
 
         case "$PACKAGE" in
             bat)
-                "$EXE" --completion zsh > "$HOME_DIR/.zsh/completions/_bat"
+                "$EXE" --completion zsh >| "$HOME_DIR/.zsh/completions/_bat"
                 ;;
             ripgrep)
-                "$EXE" --generate=complete-zsh > "$HOME_DIR/.zsh/completions/_rg"
+                "$EXE" --generate=complete-zsh >| "$HOME_DIR/.zsh/completions/_rg"
                 ;;
             cargo-mutants)
-                "$EXE" mutants --completions zsh > "$HOME_DIR/.zsh/completions/_mutants"
+                "$EXE" mutants --completions zsh >| "$HOME_DIR/.zsh/completions/_mutants"
                 ;;
             just)
-                "$EXE" --completions zsh > "$HOME_DIR/.zsh/completions/_just"
+                "$EXE" --completions zsh >| "$HOME_DIR/.zsh/completions/_just"
                 ;;
         esac
     done
 
     # Generate rustup and cargo completions
     log "Generating rustup and cargo shell completions..."
-    rustup completions zsh > "$HOME_DIR/.zsh/completions/_rustup"
-    rustup completions zsh cargo > "$HOME_DIR/.zsh/completions/_cargo"
+    rustup completions zsh >| "$HOME_DIR/.zsh/completions/_rustup"
+    rustup completions zsh cargo >| "$HOME_DIR/.zsh/completions/_cargo"
 
     # Clean up cargo-binstall (no longer needed after installs)
     cargo uninstall cargo-binstall || true
