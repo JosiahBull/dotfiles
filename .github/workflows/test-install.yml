@@ -12,8 +12,8 @@ on:
           - all
           - ubuntu-22.04
           - ubuntu-24.04
-          - macos-14
           - macos-15
+          - macos-26
           - rocky-9
   pull_request:
     branches:
@@ -153,7 +153,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.os != 'all' && fromJson(format('["{0}"]', github.event.inputs.os)) || fromJson('["macos-14", "macos-15"]') }}
+        os: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.os != 'all' && fromJson(format('["{0}"]', github.event.inputs.os)) || fromJson('["macos-15", "macos-26"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
 
