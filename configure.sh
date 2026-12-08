@@ -86,47 +86,62 @@ link_dir() {
 # USER INFO COLLECTION
 # ==============================================================================
 
+# Ask for a value on the terminal, offering a default that Enter accepts.
+# Reads /dev/tty so prompts still work when this script is piped into bash.
+prompt_value() {
+    local label="$1" default="$2" reply
+    if [ -n "$default" ]; then
+        read -rp "$label [$default]: " reply < /dev/tty
+    else
+        read -rp "$label: " reply < /dev/tty
+    fi
+    echo "${reply:-$default}"
+}
+
 collect_user_info() {
-    # Skip in CI or non-interactive mode - use env variables or defaults
-    if [ -n "$CI" ] || [ ! -t 0 ]; then
-        if [ -z "$USER_NAME" ]; then
-            USER_NAME="CI User"
+    # GIT_USER_NAME / GIT_USER_EMAIL win; otherwise start from the identity
+    # git already has, so a re-run never replaces it with something else.
+    local current_name current_email
+    current_name="${USER_NAME:-$(git config --global user.name 2>/dev/null || true)}"
+    current_email="${USER_EMAIL:-$(git config --global user.email 2>/dev/null || true)}"
+
+    if [ -n "$USER_NAME" ] && [ -n "$USER_EMAIL" ]; then
+        log "Using git identity from environment: $USER_NAME <$USER_EMAIL>"
+        return
+    fi
+
+    # CI has no terminal and no identity to keep, so use a placeholder.
+    if [ -n "$CI" ]; then
+        USER_NAME="${current_name:-CI User}"
+        USER_EMAIL="${current_email:-ci@localhost}"
+        log "Using git identity (CI): $USER_NAME <$USER_EMAIL>"
+        return
+    fi
+
+    # No terminal to ask on: keep whatever git has rather than invent one.
+    if ! { : < /dev/tty; } 2>/dev/null; then
+        USER_NAME="$current_name"
+        USER_EMAIL="$current_email"
+        if [ -z "$USER_NAME" ] || [ -z "$USER_EMAIL" ]; then
+            warn "No terminal to ask for your git identity; leaving it unset."
+            warn "  Set GIT_USER_NAME and GIT_USER_EMAIL, or run configure.sh in a terminal."
         fi
-        if [ -z "$USER_EMAIL" ]; then
-            USER_EMAIL="ci@localhost"
-        fi
-        log "Using defaults (non-interactive): $USER_NAME <$USER_EMAIL>"
         return
     fi
 
     echo "============================================================="
     echo -e "${GREEN}User Configuration${NC}"
     echo "============================================================="
-    echo "Please provide your details for Git and GPG configuration."
-    echo "You can also set GIT_USER_NAME and GIT_USER_EMAIL environment"
-    echo "variables to skip these prompts."
+    echo "Your name and email for git commits and GPG keys."
+    echo "Press Enter to keep the value in brackets. Set GIT_USER_NAME and"
+    echo "GIT_USER_EMAIL to skip these prompts."
     echo "============================================================="
     echo ""
 
-    # Collect name
-    if [ -z "$USER_NAME" ]; then
-        read -rp "Full name (for git commits): " USER_NAME
-        if [ -z "$USER_NAME" ]; then
-            error "Name is required."
-        fi
-    else
-        log "Using name from environment: $USER_NAME"
-    fi
-
-    # Collect email
-    if [ -z "$USER_EMAIL" ]; then
-        read -rp "Email address (for git commits): " USER_EMAIL
-        if [ -z "$USER_EMAIL" ]; then
-            error "Email is required."
-        fi
-    else
-        log "Using email from environment: $USER_EMAIL"
-    fi
+    USER_NAME="$(prompt_value "Full name" "$current_name")"
+    [ -n "$USER_NAME" ] || error "Name is required."
+    USER_EMAIL="$(prompt_value "Email address" "$current_email")"
+    [ -n "$USER_EMAIL" ] || error "Email is required."
 
     echo ""
     log "Configuration: $USER_NAME <$USER_EMAIL>"
@@ -510,9 +525,11 @@ setup_ssh_git() {
     create_stub "$HOME_DIR/.gitconfig" "$GITCONFIG_STUB" ".dotfiles/.gitconfig"
 
     # Set user info (writes to local ~/.gitconfig, overriding shared defaults)
-    git config --global user.name "$USER_NAME"
-    git config --global user.email "$USER_EMAIL"
-    log "Set git user: $USER_NAME <$USER_EMAIL>"
+    if [ -n "$USER_NAME" ] && [ -n "$USER_EMAIL" ]; then
+        git config --global user.name "$USER_NAME"
+        git config --global user.email "$USER_EMAIL"
+        log "Set git user: $USER_NAME <$USER_EMAIL>"
+    fi
 
     # Set GPG program path dynamically (works across all platforms)
     GPG_PATH="$(command -v gpg)"
