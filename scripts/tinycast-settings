@@ -1,0 +1,128 @@
+#!/usr/bin/env -S python3 -I
+"""Sync Tinycast settings between this repo and macOS defaults.
+
+  tinycast-settings apply   Merge ~/.dotfiles/tinycast.plist into Tinycast.
+  tinycast-settings export  Write Tinycast's current settings to the repo.
+
+Tinycast keeps its settings in the defaults domain com.abueammar.tinycast.
+`apply` overwrites the keys the repo lists and leaves every other key alone.
+Keys that only make sense on one machine (window frames, calendar IDs, file
+bookmarks, iCloud and update state) are never exported. Paths under $HOME are
+stored as ~ so the file works for any user name.
+"""
+
+import os
+import plistlib
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+DOMAIN = "com.abueammar.tinycast"
+APP_NAME = "Tinycast"
+REPO_FILE = Path(__file__).resolve().parent.parent / "tinycast.plist"
+HOME = os.path.expanduser("~")
+
+# Keys starting with any of these are machine-specific and never exported.
+EXCLUDED_PREFIXES = (
+    "Apple",  # system appearance and language overrides
+    "NS",  # window frames, panel sizes, status items, file bookmarks
+    "SU",  # Sparkle update state
+    "_",  # iCloud sync state
+    "bound",  # IDs of quicklinks and commands stored in local databases
+    "hiddenMeetingCalendars",  # calendar IDs differ on each Mac
+)
+
+
+def read_domain() -> dict:
+    out = subprocess.run(
+        ["defaults", "export", DOMAIN, "-"], check=True, capture_output=True
+    ).stdout
+    return plistlib.loads(out) if out.strip() else {}
+
+
+def write_domain(settings: dict) -> None:
+    subprocess.run(
+        ["defaults", "import", DOMAIN, "-"],
+        check=True,
+        input=plistlib.dumps(settings, fmt=plistlib.FMT_XML),
+    )
+
+
+def map_strings(value, fn):
+    if isinstance(value, str):
+        return fn(value)
+    if isinstance(value, list):
+        return [map_strings(v, fn) for v in value]
+    if isinstance(value, dict):
+        return {k: map_strings(v, fn) for k, v in value.items()}
+    return value
+
+
+def home_to_tilde(s: str) -> str:
+    if s == HOME or s.startswith(HOME + "/"):
+        return "~" + s[len(HOME):]
+    return s
+
+
+def tilde_to_home(s: str) -> str:
+    if s == "~" or s.startswith("~/"):
+        return HOME + s[1:]
+    return s
+
+
+def app_running() -> bool:
+    return subprocess.run(
+        ["pgrep", "-xq", APP_NAME], check=False
+    ).returncode == 0
+
+
+def export() -> None:
+    settings = {
+        k: map_strings(v, home_to_tilde)
+        for k, v in read_domain().items()
+        if not k.startswith(EXCLUDED_PREFIXES) and not isinstance(v, bytes)
+    }
+    REPO_FILE.write_bytes(
+        plistlib.dumps(settings, fmt=plistlib.FMT_XML, sort_keys=True)
+    )
+    print(f"Exported {len(settings)} Tinycast settings to {REPO_FILE}")
+
+
+def apply() -> None:
+    wanted = map_strings(plistlib.loads(REPO_FILE.read_bytes()), tilde_to_home)
+    current = read_domain()
+    if all(current.get(k) == v for k, v in wanted.items()):
+        print("Tinycast settings already match the repo.")
+        return
+
+    # A running Tinycast keeps its settings in memory and would write the old
+    # values back, so quit it first and reopen it afterwards.
+    was_running = app_running()
+    if was_running:
+        subprocess.run(
+            ["osascript", "-e", f'quit app "{APP_NAME}"'], check=False
+        )
+        for _ in range(50):
+            if not app_running():
+                break
+            time.sleep(0.1)
+        else:
+            sys.exit(f"{APP_NAME} did not quit; settings not applied.")
+
+    write_domain({**read_domain(), **wanted})
+    print(f"Applied {len(wanted)} Tinycast settings from {REPO_FILE}")
+
+    if was_running:
+        subprocess.run(["open", "-a", APP_NAME], check=False)
+
+
+def main() -> None:
+    commands = {"apply": apply, "export": export}
+    if len(sys.argv) != 2 or sys.argv[1] not in commands:
+        sys.exit(__doc__)
+    commands[sys.argv[1]]()
+
+
+if __name__ == "__main__":
+    main()

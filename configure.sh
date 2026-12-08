@@ -817,6 +817,32 @@ extends = \"~/.dotfiles/.ff-router.toml\"
 
 }
 
+# Install Tinycast (https://tinycast.dev/), a launcher, and apply the settings
+# in tinycast.plist. Run `tinycast-settings export` to save changes made in the
+# app back to the repo.
+setup_tinycast() {
+    if [ "$OS" != "Mac" ]; then
+        return
+    fi
+
+    # The cask requires Apple Silicon and macOS 26 or later.
+    if [ "$(uname -m)" != "arm64" ] || [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 26 ]; then
+        warn "Not installing Tinycast: it needs Apple Silicon and macOS 26 or later."
+        return
+    fi
+
+    if [ ! -d "/Applications/Tinycast.app" ]; then
+        log "Installing Tinycast..."
+        if ! brew install --cask tinycast; then
+            warn "Could not install Tinycast; skipping its settings."
+            return
+        fi
+    fi
+
+    log "Applying Tinycast settings..."
+    "$SCRIPT_DIR/scripts/tinycast-settings" apply
+}
+
 # ==============================================================================
 # MAIN EXECUTION
 # ==============================================================================
@@ -848,6 +874,7 @@ main() {
     setup_rust
     setup_disk_saver
     setup_ff_router
+    setup_tinycast
 
     # Change Shell (skip in CI/non-interactive - requires PAM authentication)
     if [ "$OS" = "NixOS" ]; then
